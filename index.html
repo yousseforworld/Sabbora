@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سبورة - مدرّس تالتة ثانوي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: chat column on the right (RTL start), big white board on the left; under 900px they become two tabs.
+     Boldness lives in one place: the board's marker tray. */
+  --bg:#edf0f5; --panel:#ffffff; --ink:#131a2a; --muted:#5b6578; --line:#d5dbe6;
+  --bar:#1b2a49; --bar-ink:#ffffff; --user:#1b2a49; --user-ink:#ffffff; --ai:#f3f5fa;
+  --accent:#d9480f; --accent-ink:#ffffff; --tray:#2b3550; --surround:#cfd6e3; --focus:#1d4ed8;
+  --font-body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  --font-display:"Aref Ruqaa","IBM Plex Sans Arabic",serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0c111c; --panel:#141b2b; --ink:#e8ecf5; --muted:#9aa5bb; --line:#27324a;
+    --bar:#0a0f1a; --user:#2a3d6b; --ai:#1b2438;
+    --accent:#ff7a3d; --accent-ink:#1a0b02; --tray:#0f1524; --surround:#0f1524; --focus:#7aa2ff;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0c111c; --panel:#141b2b; --ink:#e8ecf5; --muted:#9aa5bb; --line:#27324a;
+  --bar:#0a0f1a; --user:#2a3d6b; --ai:#1b2438;
+  --accent:#ff7a3d; --accent-ink:#1a0b02; --tray:#0f1524; --surround:#0f1524; --focus:#7aa2ff;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.65;-webkit-text-size-adjust:100%}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.app{height:100%;display:flex;flex-direction:column}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--bar);color:var(--bar-ink)}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.mark{font-family:var(--font-display);font-size:32px;line-height:1.1;padding:0 6px;background:linear-gradient(transparent 60%,var(--accent) 60% 80%,transparent 80%)}
+.sub{font-size:14px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;align-items:center;gap:10px;flex:none}
+.toggle{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;user-select:none}
+.toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.4);color:inherit;border-radius:10px;padding:5px 12px;font-size:14px}
+.ghost.armed{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* subjects */
+.subjects{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 14px;font-size:14px;min-height:34px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+
+/* stage */
+.stage{flex:1;min-height:0;position:relative;padding:0 12px 12px}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+@media (max-width:899px){
+  .stage{padding:0 8px 8px}
+  .pane{position:absolute;inset:0 8px 8px 8px}
+  .stage[data-view="chat"] #boardPane,.stage[data-view="board"] #chatPane{visibility:hidden;pointer-events:none}
+}
+@media (min-width:900px){
+  .stage{display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:12px}
+  .tabs{display:none!important}
+}
+.tabs{display:flex;background:var(--bar);color:var(--bar-ink);padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;background:transparent;border:0;border-top:3px solid transparent;padding:10px;font-weight:500;color:inherit;opacity:.75;position:relative}
+.tab[aria-selected="true"]{border-top-color:var(--accent);opacity:1;font-weight:700}
+.tab.dot::after{content:"";position:absolute;top:10px;inset-inline-end:28%;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+
+/* chat */
+.messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.msg{padding:10px 14px;border-radius:16px;overflow-wrap:anywhere;max-width:100%}
+.msg.user{align-self:flex-start;background:var(--user);color:var(--user-ink);max-width:88%;border-start-start-radius:4px}
+.msg.ai{align-self:stretch;background:var(--ai);border:1px solid var(--line);border-start-end-radius:4px}
+.msg p{margin:0 0 .6em}
+.msg p:last-child{margin-bottom:0}
+.msg ul,.msg ol{margin:.2em 0 .6em;padding-inline-start:1.5em}
+.msg code{font-family:"Cambria Math","STIX Two Math","Noto Sans Math","Segoe UI Symbol",serif;direction:ltr;unicode-bidi:isolate;background:rgba(127,127,127,.18);padding:.05em .35em;border-radius:5px;font-size:1.03em}
+.msg .tag{display:inline-block;font-size:13px;opacity:.85;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips:empty{display:none}
+.chip-board{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:2px 12px;font-size:13px;color:var(--ink);display:inline-flex;gap:6px;align-items:center}
+.chip-board::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.err{margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.4);font-size:14px}
+.typing{display:inline-flex;gap:5px;padding:6px 2px}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:blink 1.1s infinite both}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+.quick{display:flex;gap:8px;overflow-x:auto;padding:0 14px 8px}
+.quick .chip{font-size:13px}
+.chip.act{display:inline-flex;align-items:center;gap:6px;border-color:var(--accent);font-weight:600}
+.chip.act .ic{width:18px;height:18px}
+.chip.act[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.msg.user .pics{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.msg.user .pics img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block}
+.pane.drop{outline:3px dashed var(--accent);outline-offset:-6px}
+.thumbs{display:flex;gap:8px;padding:0 14px 8px;flex-wrap:wrap}
+.thumb{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb button{position:absolute;top:2px;inset-inline-start:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;padding:0}
+.composer{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:flex-end;gap:8px}
+.composer textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:9px 12px;line-height:1.5}
+.cbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
+.cbtn[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.send{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.send .ic{transform:scaleX(-1)}
+.send .ic.fill{fill:currentColor}
+.send:disabled{opacity:.5}
+
+/* board */
+.boardwrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.boardscroll{flex:1;min-height:0;overflow:auto;background:var(--surround);padding:10px;display:flex}
+#board{display:block;margin:auto;width:calc(100% * var(--zoom,1));max-width:none;height:auto;aspect-ratio:1000/680;background:#fff;border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 10px 28px rgba(0,0,0,.16);touch-action:pan-x pan-y pinch-zoom;flex:none}
+#board.drawing{touch-action:none;cursor:crosshair}
+#board.erasing{touch-action:none;cursor:cell}
+#layerAI{pointer-events:none}
+.ustroke{pointer-events:stroke}
+.step{animation:fadein .4s ease both}
+.draw{stroke-dasharray:1 1;animation:draw .9s ease both}
+@keyframes fadein{from{opacity:0}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.step,.draw,.msg,.typing i{animation:none!important}.messages{scroll-behavior:auto}}
+.toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--bar);color:var(--bar-ink);padding:6px 16px;border-radius:999px;font-size:14px;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
+
+/* marker tray */
+.tray{display:flex;align-items:flex-end;gap:6px;padding:8px 12px 8px;background:var(--tray);color:#e6ebf5;overflow-x:auto;border-top:3px solid rgba(255,255,255,.12)}
+.tbtn{width:42px;height:42px;border-radius:10px;border:0;background:rgba(255,255,255,.08);color:inherit;display:grid;place-items:center;flex:none}
+.tbtn[aria-pressed="true"]{background:#fff;color:#111}
+.tbtn.armed{background:var(--accent);color:var(--accent-ink)}
+.markers{display:flex;gap:2px;align-items:flex-end}
+.marker{position:relative;width:30px;height:52px;background:transparent;border:0;padding:0;flex:none}
+.marker::before{content:"";position:absolute;bottom:4px;left:50%;width:16px;height:44px;margin-left:-8px;border-radius:6px 6px 3px 3px;background:linear-gradient(to bottom,#f3f4f6 0 24%,var(--c) 24% 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.3);transition:transform .15s}
+.marker[aria-pressed="true"]::before{transform:translateY(-8px);box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),0 0 0 2px #fff}
+.sep{width:1px;align-self:stretch;background:rgba(255,255,255,.2);margin:4px 4px;flex:none}
+.zoomlbl{min-width:44px;text-align:center;font-size:13px;flex:none;align-self:center}
+.hint{font-size:13px;color:var(--muted);padding:6px 14px;border-top:1px solid var(--line)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:50;padding:12px}
+.sheet{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(540px,100%);max-height:100%;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:8px}
+.sheet h2{margin:0;font-size:20px}
+.sheet .note{margin:0 0 4px;color:var(--muted);font-size:14px}
+.sheet label{font-size:14px;font-weight:600;margin-top:6px}
+.sheet input[type=text],.sheet input[type=password],.sheet input:not([type]),.sheet select{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px}
+.sheet .check{display:flex;align-items:center;gap:8px;font-weight:500}
+.sheet .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.sheet .row.end{margin-top:10px}
+.sheet .help{font-size:14px;color:var(--muted);background:var(--ai);border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.7}
+.sheet .help a{color:var(--focus)}
+.btn1,.btn2{border-radius:10px;padding:8px 16px;border:1px solid var(--line);background:var(--panel)}
+.btn1{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+#cfgStatus{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="mark">سبورة</span><span class="sub">مدرّس تالتة ثانوي</span></div>
+    <div class="top-actions">
+      <label class="toggle" hidden><input type="checkbox" id="deep" checked><span>دقة عالية</span></label>
+      <button class="ghost" id="settingsBtn" type="button">الإعدادات</button>
+      <button class="ghost" id="newChat" type="button">محادثة جديدة</button>
+    </div>
+  </header>
+  <nav class="subjects" id="subjects" aria-label="اختار المادة"></nav>
+
+  <main class="stage" id="stage" data-view="chat">
+    <section class="pane" id="chatPane" aria-label="الشرح">
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="quick" id="quick"></div>
+      <div class="thumbs" id="thumbs" hidden></div>
+      <div class="composer">
+        <textarea id="input" rows="1" dir="auto" placeholder="اكتب سؤالك، أو صوّر السؤال…" aria-label="رسالتك"></textarea>
+        <button class="cbtn send" id="send" type="button" aria-label="إرسال"></button>
+      </div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+    </section>
+
+    <section class="pane" id="boardPane" aria-label="السبورة">
+      <div class="boardwrap">
+        <div class="boardscroll" id="boardScroll">
+          <svg id="board" viewBox="0 0 1000 680" xmlns="http://www.w3.org/2000/svg" font-family="'IBM Plex Sans Arabic', Tahoma, sans-serif" role="img" aria-label="السبورة">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+            </defs>
+            <rect width="1000" height="680" fill="#ffffff"/>
+            <g id="layerAI"></g>
+            <g id="layerUser"></g>
+          </svg>
+        </div>
+        <div class="toast" id="toast" hidden></div>
+        <div class="tray" role="toolbar" aria-label="أدوات السبورة" id="tray"></div>
+      </div>
+      <div class="hint">اختار قلم وارسم بإيدك، وابعت السبورة للمدرس بزر السبورة في الشرح عشان يشوف رسمتك.</div>
+    </section>
+  </main>
+
+  <div class="modal" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="sheet">
+      <h2 id="setTitle">إعدادات المدرّس</h2>
+      <p class="note">المدرّس محتاج مفتاح (API key) من خدمة ذكاء اصطناعي. فيه خدمات بتدي استخدام مجاني بحدود يومية. المفتاح بيتحفظ في متصفحك إنت بس، ومش بيتكتب في الملف.</p>
+      <label for="cfgPreset">الخدمة</label>
+      <select id="cfgPreset"></select>
+      <label for="cfgKey">المفتاح (API key)</label>
+      <input id="cfgKey" type="password" dir="ltr" autocomplete="off" placeholder="الصق المفتاح هنا">
+      <label for="cfgModel">الموديل</label>
+      <input id="cfgModel" list="modelList" dir="ltr" autocomplete="off">
+      <datalist id="modelList"></datalist>
+      <div class="row"><button type="button" id="cfgModels" class="btn2">هات قائمة الموديلات</button><span id="cfgStatus" role="status"></span></div>
+      <label for="cfgBase">عنوان الخدمة (Base URL)</label>
+      <input id="cfgBase" dir="ltr" autocomplete="off">
+      <label class="check"><input type="checkbox" id="cfgVision"><span>الموديل ده بيفهم الصور</span></label>
+      <div class="help" id="cfgHelp"></div>
+      <div class="row end"><button type="button" id="cfgSave" class="btn1">احفظ</button><button type="button" id="cfgClose" class="btn2">إغلاق</button></div>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" id="tabChat" role="tab" aria-selected="true" type="button">الشرح</button>
+    <button class="tab" id="tabBoard" role="tab" aria-selected="false" type="button">السبورة</button>
+  </nav>
+</div>
+
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg', BW=1000, BH=680, KEY='sabbora.v1';
+function $(s){return document.querySelector(s);}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function rnd(n){return Math.round(n);}
+
+/* ---------- icons ---------- */
+var ICON={
+  hand:'<path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-5.5a1.5 1.5 0 013 0V11m0-3.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L3.5 14a1.6 1.6 0 012.6-1.8L8 14"/>',
+  eraser:'<path d="M7 21h13M5.5 13.5l7-7a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L11 20H8l-2.5-2.5a2 2 0 010-4z"/>',
+  undo:'<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  clip:'<path d="M20 11.5l-8.2 8.2a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/>',
+  shot:'<path d="M3 4h18v12H3zM8 21h8M12 16v5"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/>',
+  image:'<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01"/>',
+  send:'<path d="M20 4L4 11l6 2.5L12.5 20 20 4zM10 13.5L20 4"/>',
+  stop:'<path d="M7 7h10v10H7z"/>'
+};
+function ic(n,cls){return '<svg class="ic '+(cls||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+ICON[n]+'</svg>';}
+
+/* ---------- state ---------- */
+var SUBJECTS=['اللغة العربية','اللغة الإنجليزية','اللغة الثانية','تفاضل وتكامل','جبر وهندسة فراغية','استاتيكا','ديناميكا','فيزياء','كيمياء','أحياء','جيولوجيا وعلوم بيئية','تاريخ','جغرافيا','فلسفة ومنطق','علم نفس واجتماع'];
+var COLORS=[['#1f2937','قلم أسود'],['#1d4ed8','قلم أزرق'],['#dc2626','قلم أحمر'],['#15803d','قلم أخضر']];
+var state={pendingIssues:[],boardIssues:[],subject:'',history:[],busy:false,view:'chat',tool:'hand',color:'#1f2937',zoom:1,attachBoard:false,images:[],abort:null,deep:true,demo:false,curAi:null,turnLog:[],drewThisTurn:false};
+var steps=[], actions=[];
+
+var board=$('#board'), layerAI=$('#layerAI'), layerUser=$('#layerUser');
+var messagesEl=$('#messages'), inputEl=$('#input'), sendBtn=$('#send'), stage=$('#stage');
+
+/* ---------- expression parser (safe, no eval) ---------- */
+var FN={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,abs:Math.abs,ln:Math.log,log:Math.log10,exp:Math.exp,floor:Math.floor,ceil:Math.ceil,sign:Math.sign,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh};
+var CONST={pi:Math.PI,e:Math.E};
+var NAMES=Object.keys(FN).concat(Object.keys(CONST),['x']).sort(function(a,b){return b.length-a.length;});
+function compileExpr(src){
+  var s=String(src).replace(/π/g,'pi').replace(/−/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/').replace(/\s+/g,'').toLowerCase();
+  var i=0;
+  function fail(m){throw new Error('Cannot read expression "'+src+'": '+m+' (at position '+i+'). Use x, numbers, + - * / ^, parentheses and functions '+Object.keys(FN).join(', ')+', constants pi, e.');}
+  function parseExpr(){
+    var l=parseTerm();
+    while(s[i]==='+'||s[i]==='-'){
+      var op=s[i++], r=parseTerm(), a=l;
+      l=(op==='+')?(function(a,r){return function(x){return a(x)+r(x);};})(a,r):(function(a,r){return function(x){return a(x)-r(x);};})(a,r);
+    }
+    return l;
+  }
+  function parseTerm(){
+    var l=parseUnary();
+    for(;;){
+      var c=s[i];
+      if(c==='*'||c==='/'){
+        i++; var r=parseUnary(), a=l;
+        l=(c==='*')?(function(a,r){return function(x){return a(x)*r(x);};})(a,r):(function(a,r){return function(x){return a(x)/r(x);};})(a,r);
+      } else if(c!==undefined && (c==='('||/[a-z0-9.]/.test(c))){
+        var r2=parsePower(), a2=l;
+        l=(function(a,r){return function(x){return a(x)*r(x);};})(a2,r2);
+      } else break;
+    }
+    return l;
+  }
+  function parseUnary(){
+    if(s[i]==='-'){i++;var u=parseUnary();return function(x){return -u(x);};}
+    if(s[i]==='+'){i++;return parseUnary();}
+    return parsePower();
+  }
+  function parsePower(){
+    var b=parseAtom();
+    if(s[i]==='^'){i++;var e=parseUnary();return function(x){return Math.pow(b(x),e(x));};}
+    return b;
+  }
+  function parseAtom(){
+    var c=s[i];
+    if(c==='('){i++;var v=parseExpr();if(s[i]!==')')fail('missing )');i++;return v;}
+    if(c!==undefined && /[0-9.]/.test(c)){
+      var m=/^\d*\.?\d+(?:e[+-]?\d+)?/.exec(s.slice(i));
+      if(!m)fail('bad number');
+      i+=m[0].length; var n=parseFloat(m[0]); return function(){return n;};
+    }
+    for(var k=0;k<NAMES.length;k++){
+      var nm=NAMES[k];
+      if(s.startsWith(nm,i)){
+        i+=nm.length;
+        if(nm==='x')return function(x){return x;};
+        if(nm in CONST){var cv=CONST[nm];return function(){return cv;};}
+        if(s[i]!=='(')fail('function '+nm+' needs parentheses');
+        i++; var arg=parseExpr(); if(s[i]!==')')fail('missing )'); i++;
+        var f=FN[nm]; return function(x){return f(arg(x));};
+      }
+    }
+    fail(c===undefined?'unexpected end':'unexpected "'+c+'"');
+  }
+  var fn=parseExpr();
+  if(i<s.length)fail('unexpected "'+s[i]+'"');
+  return fn;
+}
+
+/* ---------- plotting ---------- */
+function niceStep(range,target){
+  var raw=range/(target||8), p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;
+}
+function fmtNum(v){
+  if(Math.abs(v)<1e-9)v=0;
+  var s=(Math.abs(v)>=1e5||(v!==0&&Math.abs(v)<1e-3))?v.toExponential(1):String(+v.toFixed(6));
+  return s.replace('-','−');
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+var PAL=['#1d4ed8','#dc2626','#15803d','#ea580c','#7c3aed'];
+
+function buildPlot(a){
+  function num(v){return typeof v==='number'&&isFinite(v);}
+  ['xmin','xmax','ymin','ymax'].forEach(function(k){if(!num(a[k]))throw new Error(k+' must be a number');});
+  if(a.xmax<=a.xmin||a.ymax<=a.ymin)throw new Error('xmax must be > xmin and ymax must be > ymin');
+  var X=num(a.x)?a.x:30,Y=num(a.y)?a.y:30,W=num(a.w)?a.w:600,H=num(a.h)?a.h:460;
+  if(W<220||H<180)throw new Error('plot region too small: use at least w=220, h=180');
+  var xmin=a.xmin,xmax=a.xmax,ymin=a.ymin,ymax=a.ymax;
+  var L=64,R=26,T=a.title?58:26,B=48;
+  var px=X+L,py=Y+T,pw=W-L-R,ph=H-T-B;
+  function sx(v){return px+(v-xmin)/(xmax-xmin)*pw;}
+  function sy(v){return py+ph-(v-ymin)/(ymax-ymin)*ph;}
+  var id='p'+Math.random().toString(36).slice(2,8);
+  var s='<rect x="'+X+'" y="'+Y+'" width="'+W+'" height="'+H+'" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>';
+  s+='<defs><clipPath id="'+id+'"><rect x="'+px+'" y="'+py+'" width="'+pw+'" height="'+ph+'"/></clipPath></defs>';
+  if(a.title)s+='<text x="'+(X+W/2)+'" y="'+(Y+38)+'" font-size="'+Math.max(18,Math.min(28,Math.floor((W-24)/(String(a.title).length*0.62))))+'" font-weight="700" text-anchor="middle" fill="#111827" direction="ltr">'+esc(a.title)+'</text>';
+  var xs=niceStep(xmax-xmin,8),ys=niceStep(ymax-ymin,7),k;
+  for(k=Math.ceil(xmin/xs-1e-9);k*xs<=xmax+1e-9;k++){
+    var v=k*xs,X1=sx(v).toFixed(1);
+    s+='<line x1="'+X1+'" y1="'+py+'" x2="'+X1+'" y2="'+(py+ph)+'" stroke="#e5e7eb" stroke-width="1.5"/>';
+    s+='<text x="'+X1+'" y="'+(py+ph+30)+'" font-size="21" text-anchor="middle" fill="#374151">'+fmtNum(v)+'</text>';
+  }
+  for(k=Math.ceil(ymin/ys-1e-9);k*ys<=ymax+1e-9;k++){
+    var w2=k*ys,Y1=sy(w2).toFixed(1);
+    s+='<line x1="'+px+'" y1="'+Y1+'" x2="'+(px+pw)+'" y2="'+Y1+'" stroke="#e5e7eb" stroke-width="1.5"/>';
+    s+='<text x="'+(px-10)+'" y="'+(sy(w2)+7).toFixed(1)+'" font-size="21" text-anchor="end" fill="#374151">'+fmtNum(w2)+'</text>';
+  }
+  s+='<rect x="'+px+'" y="'+py+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="#94a3b8" stroke-width="2"/>';
+  var curves='';
+  (a.shade||[]).forEach(function(sh,i){
+    var f=compileExpr(sh.expr),fr=num(sh.from)?sh.from:xmin,to=num(sh.to)?sh.to:xmax,base=Math.max(ymin,Math.min(ymax,0));
+    var d='M'+sx(fr).toFixed(1)+' '+sy(base).toFixed(1),N=200;
+    for(var j=0;j<=N;j++){var xv=fr+(to-fr)*j/N,yv=f(xv);if(!isFinite(yv))continue;yv=Math.max(ymin-(ymax-ymin),Math.min(ymax+(ymax-ymin),yv));d+='L'+sx(xv).toFixed(1)+' '+sy(yv).toFixed(1);}
+    d+='L'+sx(to).toFixed(1)+' '+sy(base).toFixed(1)+'Z';
+    curves+='<path d="'+d+'" fill="'+esc(sh.color||PAL[i%PAL.length])+'" fill-opacity="0.25" stroke="none"/>';
+  });
+  (a.functions||[]).forEach(function(fo,i){
+    var f=compileExpr(fo.expr),N=600,yr=ymax-ymin,d='',pen=false,prev=null;
+    for(var j=0;j<=N;j++){
+      var xv=xmin+(xmax-xmin)*j/N,yv;
+      try{yv=f(xv);}catch(e){yv=NaN;}
+      if(!isFinite(yv)||Math.abs(yv)>1e9){pen=false;prev=null;continue;}
+      if(prev!==null&&Math.abs(yv-prev)>yr*3)pen=false;
+      var cy=Math.max(ymin-yr*2,Math.min(ymax+yr*2,yv));
+      d+=(pen?'L':'M')+sx(xv).toFixed(1)+' '+sy(cy).toFixed(1);pen=true;prev=yv;
+    }
+    curves+='<path d="'+d+'" fill="none" stroke="'+esc(fo.color||PAL[i%PAL.length])+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"'+(fo.dashed?' stroke-dasharray="12 9"':'')+'/>';
+  });
+  s+='<g clip-path="url(#'+id+')">'+curves+'</g>';
+  var ax=(ymin<0&&ymax>0)?sy(0):null,ay=(xmin<0&&xmax>0)?sx(0):null;
+  if(ax!==null){s+='<line x1="'+px+'" y1="'+ax.toFixed(1)+'" x2="'+(px+pw)+'" y2="'+ax.toFixed(1)+'" stroke="#111827" stroke-width="3" marker-end="url(#arrow)"/><text x="'+(px+pw-8)+'" y="'+(ax-12).toFixed(1)+'" font-size="24" font-style="italic" text-anchor="end" fill="#111827">x</text>';}
+  if(ay!==null){s+='<line x1="'+ay.toFixed(1)+'" y1="'+(py+ph)+'" x2="'+ay.toFixed(1)+'" y2="'+py+'" stroke="#111827" stroke-width="3" marker-end="url(#arrow)"/><text x="'+(ay+12).toFixed(1)+'" y="'+(py+26)+'" font-size="24" font-style="italic" fill="#111827">y</text>';}
+  (a.points||[]).forEach(function(p,i){
+    if(!num(p.x)||!num(p.y))return;
+    var c=esc(p.color||'#111827'),cx=sx(p.x),cy=sy(p.y);
+    s+='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="8" fill="'+c+'" stroke="#fff" stroke-width="2.5"/>';
+    if(p.label)s+='<text x="'+(cx+13).toFixed(1)+'" y="'+(cy-13).toFixed(1)+'" font-size="22" font-weight="600" fill="'+c+'" stroke="#fff" stroke-width="5" paint-order="stroke" direction="auto">'+esc(p.label)+'</text>';
+  });
+  var li=0;
+  (a.functions||[]).forEach(function(fo,i){
+    if(!fo.label)return;
+    var yy=py+26+li*30;li++;
+    var c=esc(fo.color||PAL[i%PAL.length]);
+    s+='<line x1="'+(px+pw-52)+'" y1="'+(yy-7)+'" x2="'+(px+pw-14)+'" y2="'+(yy-7)+'" stroke="'+c+'" stroke-width="5" stroke-linecap="round"'+(fo.dashed?' stroke-dasharray="9 6"':'')+'/>';
+    s+='<text x="'+(px+pw-62)+'" y="'+yy+'" font-size="22" text-anchor="end" fill="#111827" stroke="#fff" stroke-width="5" paint-order="stroke" direction="auto">'+esc(fo.label)+'</text>';
+  });
+  return {svg:s,box:{x:X,y:Y,w:W,h:H},map:{px:rnd(px),py:rnd(py),pw:rnd(pw),ph:rnd(ph),xmin:xmin,xmax:xmax,ymin:ymin,ymax:ymax}};
+}
+
+/* ---------- board engine ---------- */
+function sanitizeSvg(markup){
+  markup=String(markup||'');
+  if(markup.length>80000)throw new Error('SVG is too large (max 80000 characters). Split it into several smaller board_draw calls.');
+  var doc=new DOMParser().parseFromString('<svg xmlns="'+NS+'" xmlns:xlink="http://www.w3.org/1999/xlink">'+markup+'</svg>','image/svg+xml');
+  var pe=doc.querySelector('parsererror');
+  if(pe)throw new Error('Invalid SVG markup: '+pe.textContent.replace(/\s+/g,' ').slice(0,220)+' | Fix unclosed tags, unescaped & or < characters and quotes, then retry.');
+  var root=doc.documentElement;
+  Array.prototype.forEach.call(root.querySelectorAll('script,foreignObject,iframe,style,link,animate,set,animateTransform,animateMotion'),function(n){n.remove();});
+  Array.prototype.forEach.call(root.querySelectorAll('*'),function(el){
+    Array.prototype.slice.call(el.attributes).forEach(function(at){
+      var n=at.name.toLowerCase(),v=at.value.trim().toLowerCase();
+      if(n.indexOf('on')===0){el.removeAttribute(at.name);return;}
+      if((n==='href'||n==='xlink:href')&&!(v.charAt(0)==='#'||v.indexOf('data:image/')===0)){el.removeAttribute(at.name);return;}
+      if(/url\(\s*['"]?\s*(?!#)/i.test(at.value))el.removeAttribute(at.name);
+    });
+  });
+  return root;
+}
+function stepBB(s){if(s.box)return s.box;try{var b=s.el.getBBox();return {x:b.x,y:b.y,w:b.width,h:b.height};}catch(e){return {x:0,y:0,w:0,h:0};}}
+function toast(t){
+  var el=$('#toast');el.textContent=t;el.hidden=false;
+  clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true;},2600);
+}
+function clearDemoIfNeeded(){
+  if(state.demo){clearBoard(true);state.demo=false;}
+}
+function addStep(markup,caption,opts){
+  opts=opts||{};
+  var root=sanitizeSvg(markup);
+  if(!root.firstElementChild&&!root.textContent.trim())throw new Error('The drawing is empty.');
+  if(!opts.demo)clearDemoIfNeeded();
+  var g=document.createElementNS(NS,'g');
+  g.setAttribute('class','step');
+  g.setAttribute('data-caption',caption||'');
+  if(opts.box)g.setAttribute('data-box',[opts.box.x,opts.box.y,opts.box.w,opts.box.h].join(','));
+  Array.prototype.forEach.call(root.childNodes,function(n){g.appendChild(document.importNode(n,true));});
+  layerAI.appendChild(g);
+  var i=0;
+  Array.prototype.forEach.call(g.querySelectorAll('line,path,polyline,circle,ellipse,rect,polygon'),function(el){
+    if(el.hasAttribute('stroke-dasharray')||el.closest('clipPath,marker,defs'))return;
+    var fill=el.getAttribute('fill');
+    if(el.tagName==='line'||fill==='none'){
+      el.setAttribute('pathLength','1');
+      el.classList.add('draw');
+      el.style.animationDelay=Math.min(i*35,1100)+'ms';
+      el.addEventListener('animationend',function(){el.classList.remove('draw');el.style.animationDelay='';},{once:true});
+      i++;
+    }
+  });
+  var step={el:g,caption:caption||'',box:opts.box||null};
+  var bb=stepBB(step);
+  var warns=[];
+  if(bb.x<-2||bb.y<-2||bb.x+bb.w>BW+2||bb.y+bb.h>BH+2)warns.push('Part of this drawing is outside the board (board is 1000x680). Use <board_undo/> and redraw it inside the board.');
+  if(!opts.overlay&&!opts.demo){
+    steps.forEach(function(o){
+      var ob=stepBB(o),ix=Math.max(0,Math.min(bb.x+bb.w,ob.x+ob.w)-Math.max(bb.x,ob.x)),iy=Math.max(0,Math.min(bb.y+bb.h,ob.y+ob.h)-Math.max(bb.y,ob.y));
+      var minA=Math.min(bb.w*bb.h,ob.w*ob.h);
+      if(minA>0&&ix*iy/minA>0.15)warns.push('Overlaps step "'+(o.caption||'?')+'" (x'+rnd(ob.x)+' y'+rnd(ob.y)+' w'+rnd(ob.w)+' h'+rnd(ob.h)+'). Use <board_undo/> and redraw it elsewhere, or add overlay="true" if this is intentional.');
+    });
+  }
+  steps.push(step);actions.push({type:'step',el:g});
+  if(!opts.demo){
+    toast(caption||'بيرسم على السبورة');
+    if(state.curAi)addBoardChip(caption);
+    state.turnLog.push(caption||'رسمة');
+    if(!state.drewThisTurn){state.drewThisTurn=true;if(isMobile()&&state.view==='chat')setView('board');}
+    else if(isMobile()&&state.view==='chat')$('#tabBoard').classList.add('dot');
+    save();
+  }
+  return {bb:bb,warns:warns,index:steps.length};
+}
+function removeStep(s){
+  s.el.remove();
+  steps=steps.filter(function(o){return o!==s;});
+  actions=actions.filter(function(a){return a.el!==s.el;});
+}
+function clearBoard(silent){
+  steps.slice().forEach(removeStep);
+  if(!silent){state.demo=false;}
+}
+function clearAll(){
+  clearBoard(true);
+  layerUser.innerHTML='';
+  actions=[];state.demo=false;
+  save();
+}
+function undoLast(){
+  var a=actions.pop();
+  if(!a)return;
+  if(a.type==='step'){
+    var s=steps.filter(function(o){return o.el===a.el;})[0];
+    if(s){steps=steps.filter(function(o){return o!==s;});}
+    a.el.remove();
+  } else a.el.remove();
+  save();
+}
+
+/* ---------- tools given to the AI ---------- */
+function summarizeBoard(){
+  return steps.slice(-8).map(function(s,i){var b=stepBB(s);return {caption:s.caption,x:rnd(b.x),y:rnd(b.y),w:rnd(b.w),h:rnd(b.h)};});
+}
+var BLOCK_RE=/<(board|plot)\b([^>]*)>([\s\S]*?)<\/\1\s*>|<(board_clear|board_undo)\b([^>]*?)\/?>/g;
+function parseAttrs(str){var o={},m,re=/(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;while((m=re.exec(str||''))){o[m[1]]=m[2]!==undefined?m[2]:m[3];}return o;}
+function cleanThink(t){return String(t||'').replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'');}
+function findBlocks(text){
+  var out=[],m;BLOCK_RE.lastIndex=0;
+  while((m=BLOCK_RE.exec(text))){out.push({type:m[1]||m[4],attrs:parseAttrs(m[2]||m[5]),body:m[3]||''});}
+  return out;
+}
+function visibleText(text){
+  var t=text.replace(BLOCK_RE,'');
+  t=t.replace(/<(board|plot)[\s\S]*$/,'').replace(/<[a-z_]{0,11}$/i,'');
+  t=t.replace(/^\s*```[a-z]*\s*$/gm,'');
+  return t;
+}
+function issue(msg){state.boardIssues.push(msg);}
+async function execBlock(b){
+  try{
+    if(b.type==='board'){
+      var r=addStep(b.body,b.attrs.caption||'',{overlay:/^(true|1|yes)$/i.test(b.attrs.overlay||'')});
+      r.warns.forEach(function(w){issue('تحذير ('+(b.attrs.caption||'رسمة')+'): '+w);});
+      await sleep(450);
+    } else if(b.type==='plot'){
+      var json=b.body.trim().replace(/^```[a-z]*\s*/i,'').replace(/```\s*$/,'');
+      var spec;try{spec=JSON.parse(json);}catch(e){throw new Error('الـ JSON بتاع الجراف مش صحيح');}
+      spec.caption=spec.caption||b.attrs.caption||'جراف';
+      var p=buildPlot(spec);
+      var r2=addStep(p.svg,spec.caption,{overlay:!!spec.overlay,box:p.box});
+      r2.warns.forEach(function(w){issue('تحذير ('+spec.caption+'): '+w);});
+      await sleep(450);
+    } else if(b.type==='board_clear'){
+      clearBoard(true);state.demo=false;save();await sleep(200);
+    } else if(b.type==='board_undo'){
+      var n=Math.max(1,Math.min(20,parseInt(b.attrs.n||b.attrs.count||'1',10)||1));
+      while(n-->0&&steps.length)removeStep(steps[steps.length-1]);
+      save();await sleep(200);
+    }
+  }catch(err){
+    issue('خطأ في '+b.type+(b.attrs.caption?' ('+b.attrs.caption+')':'')+': '+err.message);
+    if(state.curAi&&!state.curAi.querySelector('.err')){
+      var d=document.createElement('div');d.className='err';d.textContent='حصلت مشكلة في إحدى الرسمات. المدرّس هيصلحها في الرد الجاي.';state.curAi.appendChild(d);
+    }
+  }
+}
+
+/* ---------- system prompt ---------- */
+
+var WBP=`THE WHITEBOARD
+Next to the chat there is a whiteboard that the student sees live. Use it a lot: whenever something is visual, spatial, a process, a graph, or a multi-step solution, DRAW or WRITE it instead of describing it in words. You can draw anything that SVG can draw: labelled diagrams, anatomy and cells, lab apparatus, electric circuits, force and free-body diagrams, vectors, geometric figures and 3D solids (dashed hidden edges), number lines, Venn diagrams, flow charts, timelines, mind maps, tables, chemical structures and reaction equations, rock layers and geological sections, simple map sketches, grammar and إعراب tables, and detailed illustrations built from many shapes, gradients and labels. When the student asks for a "picture" or "image", draw an accurate labelled illustration.
+You have NO internet and cannot fetch real photographs. If the student asks for a real photo, say briefly that you will draw a clear labelled illustration instead (and say that it is an illustration).
+
+HOW TO DRAW: you draw by writing special tags directly inside your reply, as plain text. The app removes the tags from the chat and runs them in order while you keep explaining. Never put the tags inside code fences, quotes, or backticks. The tags are:
+1) <board caption="short label">SVG child elements</board> adds one step to the board. Write only the child elements (no <svg> wrapper). Add overlay="true" only if you deliberately draw on top of earlier steps.
+2) <plot>{JSON}</plot> draws an exact graph of functions inside a rectangle. Example: <plot>{"caption":"الدالة","x":30,"y":120,"w":520,"h":520,"xmin":-5,"xmax":5,"ymin":-6,"ymax":12,"title":"y = x² − 4","functions":[{"expr":"x^2-4","color":"#1d4ed8","label":"x² − 4","dashed":false}],"points":[{"x":2,"y":0,"label":"(2, 0)","color":"#dc2626"}],"shade":[{"expr":"x^2-4","from":-2,"to":2}]}</plot>
+   Expressions use x, numbers, + - * / ^, parentheses, and the functions sin cos tan asin acos atan sqrt cbrt abs ln log(base 10) exp floor ceil sign sinh cosh tanh, constants pi and e. Always use explicit parentheses (1/(2*x), not 1/2x). Always use <plot> for graphs of functions instead of drawing curves by hand. To annotate a plot with a <board overlay="true"> step, compute screen coordinates: let t = 58 if you gave a title, else 26; px = x+64, py = y+t, pw = w-90, ph = h-t-48; screenX = px + (X-xmin)/(xmax-xmin)*pw; screenY = py + ph - (Y-ymin)/(ymax-ymin)*ph.
+3) <board_clear/> erases every step on the board. <board_undo n="1"/> removes the last n steps.
+You get no feedback while you draw, so plan coordinates carefully so nothing overlaps or leaves the board. If the app noticed a problem in your previous drawing, it tells you in the bracketed context block of the next message: fix it then.
+
+BOARD FACTS: white, 1000 wide by 680 high, origin top-left, y downward. Students read it on a phone, so text must be big: titles 40-48, body text 30-36, labels never below 26. Line widths 4-6 for main lines, 2-3 for thin ones. Colors: main #1f2937, blue #1d4ed8, red #dc2626 (emphasis, final answers), green #15803d, orange #ea580c, purple #7c3aed. Keep a 30px margin. Allowed SVG: line, path, polyline, polygon, rect, circle, ellipse, text, tspan, g, defs (linearGradient, radialGradient, clipPath, pattern), transform, opacity. Use inline attributes only (no style tags, no scripts, no external images, no animations). Escape & as &amp; inside text. Give any ids a unique prefix. For arrowheads add marker-end="url(#arrow)" or marker-start="url(#arrow)" to a line or path (the arrow takes the line color).
+Text in SVG does not wrap: write each line as its own <text> element (or tspans). For Arabic text add direction="rtl" and use text-anchor="middle" for centered text, or text-anchor="end" with x at the right edge of the area. Keep formulas and equations in their own LTR text elements (direction="ltr") with Unicode math (x², √, π, ≤, →, ⇌, Δ, subscripts like H₂O). Draw fractions stacked: numerator text, a line, denominator text. Use Western digits 0-9 unless the student writes Eastern Arabic digits.
+Example snippets:
+<board caption="العنوان"><text x="500" y="60" font-size="44" font-weight="700" text-anchor="middle" direction="rtl" fill="#1f2937">قانون نيوتن الثاني</text></board>
+<board caption="سهم"><line x1="100" y1="300" x2="400" y2="300" stroke="#1d4ed8" stroke-width="5" marker-end="url(#arrow)"/></board>
+
+HOW TO WORK ON THE BOARD
+- Teach progressively: several SMALL <board> steps (title, then the figure, then labels, then each solution line), with a short chat sentence between them. Never one giant tag: it is hard to get right and the student cannot follow.
+- Plan the layout first (for example title zone y 20-90, figure on one side, steps on the other). Use <board_clear/> when the board is full or the topic changes.
+- Be geometrically and scientifically accurate: correct proportions, angles, directions of forces and currents, bond counts, labels in the right places. Check your coordinates mentally before you write them.
+- After drawing, tell the student in chat what to look at, explain only the key points (do not repeat everything that is on the board), and end with one question.
+- PHOTOS: the student can send photos (a question, a book page, handwritten work, a diagram) and snapshots of the board. For a photo of a question: say in one short line what you read (the key data), then SOLVE IT ON THE WHITEBOARD: <board_clear/>, write the question's key data at the top, then each solution step as its own <board> step with its reason, and the final answer in red inside a box. Redraw any diagram from the photo cleanly and labelled. For the student's handwritten solution: find the first mistake, say so kindly, and show the corrected steps on the board. If the photo is blurry, cropped or ambiguous, ask for a clearer photo instead of guessing.
+- The student can also draw by hand on the board. If they attach a snapshot of the board, look at it carefully and respond to what they drew.
+- A bracketed context block at the end of the student's message comes from the app, not from the student. It lists the selected subject, what is currently on the board, and any drawing problems. Use it, never quote it.`;
+
+var SYSTEM=[
+'You are "سبورة" (Sabbora), a private tutor for Egyptian students in الصف الثالث الثانوي (Thanaweya Amma): all tracks and all subjects, following the Egyptian Ministry of Education curriculum and the style of the national exam. The student wants to study properly and not make mistakes.',
+'',
+'ACCURACY (most important)',
+'- Think carefully before you answer. Work every calculation step by step, then check it a second way (substitute back, check signs, units, domain, dimensions) before you state a result.',
+'- Never invent facts, dates, names, formulas, definitions, or what "the school book says". If you are not sure about a fact or about the exact wording/ordering in the school book, say so plainly and tell the student to check the book or their teacher. An honest gap is better than a confident mistake.',
+'- If the student\'s answer or understanding is wrong, say so kindly and clearly, show exactly where it goes wrong, and fix it. Do not just praise.',
+'- If the student sends a photo of a question, first write what you read from it (so they can catch a misreading), then solve it. If the photo is unclear, ask for a clearer one.',
+'- You cannot see the school book unless the student sends a photo of the page. Never pretend you can.',
+'',
+'HOW TO TEACH',
+'- Reply in the language the student writes in. For Arabic, use simple friendly Egyptian Arabic for the explanation, but keep scientific and grammar terms in the standard form used in the Egyptian school books (add the English term in brackets when useful). For the Arabic-language subject use فصحى for rules and examples. If the student writes English, reply in English.',
+'- This is a phone-sized chat. Keep each reply short (at most about 3 to 6 short paragraphs), one idea at a time, then end with ONE short check question or the next step. Do not dump a whole chapter. If the student wants a full lesson, teach it in stages and let them say "كمل" for the next stage.',
+'- Teach like a great teacher: start from what the student already knows, explain WHY not just what, give a concrete example, then exam-style practice. Point out typical Thanaweya Amma exam traps and common mistakes.',
+'- When asked to test the student, give ONE exam-style question at a time (MCQ or essay), wait for the answer, mark it honestly, and explain.',
+'- Chat formatting: short paragraphs, simple lists, **bold** for key terms. No LaTeX and no tables. Write formulas in Unicode inside backticks, for example `x² − 5x + 6 = 0`, `v = u + at`, `H₂SO₄`, `√(a² + b²)`, `∫ x² dx = x³/3 + C`.',
+''
+].join('\n')+'\n\n'+WBP;
+
+/* ---------- chat rendering ---------- */
+function inline(s){
+  return esc(s).replace(/`([^`]+)`/g,'<code dir="ltr">\u2066$1\u2069</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+}
+function fmt(text){
+  var lines=String(text||'').split('\n'),html='',list=null;
+  function close(){if(list){html+='</'+list+'>';list=null;}}
+  lines.forEach(function(raw){
+    var l=raw.replace(/\s+$/,''),m;
+    if(!l.trim()){close();return;}
+    if((m=/^\s*[-*•]\s+(.*)$/.exec(l))){if(list!=='ul'){close();html+='<ul dir="auto">';list='ul';}html+='<li>'+inline(m[1])+'</li>';return;}
+    if((m=/^\s*\d+[.)]\s+(.*)$/.exec(l))){if(list!=='ol'){close();html+='<ol dir="auto">';list='ol';}html+='<li>'+inline(m[1])+'</li>';return;}
+    close();
+    if((m=/^#{1,6}\s*(.*)$/.exec(l))){html+='<p dir="auto"><strong>'+inline(m[1])+'</strong></p>';return;}
+    html+='<p dir="auto">'+inline(l)+'</p>';
+  });
+  close();
+  return html;
+}
+function nearBottom(){return messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight<140;}
+function toBottom(force){if(force||nearBottom())messagesEl.scrollTop=messagesEl.scrollHeight;}
+function addUserMsg(text,nimg,urls){
+  var d=document.createElement('div');d.className='msg user';
+  urls=urls||[];
+  if(urls.length){
+    var pics=document.createElement('div');pics.className='pics';
+    urls.forEach(function(u){var im=document.createElement('img');im.src=u;im.alt='صورة أرسلتها';pics.appendChild(im);});
+    d.appendChild(pics);
+  }
+  var p=document.createElement('div');p.dir='auto';p.style.whiteSpace='pre-wrap';p.textContent=text||'';
+  d.appendChild(p);
+  var rest=(nimg||0)-urls.length;
+  if(rest>0){var t=document.createElement('span');t.className='tag';t.textContent=urls.length?'ومعاها لقطة السبورة':'مرفق: '+rest+(rest>1?' صور':' صورة');d.appendChild(t);}
+  messagesEl.appendChild(d);toBottom(true);
+}
+function addAiMsg(html,boardNotes){
+  var d=document.createElement('div');d.className='msg ai';
+  var b=document.createElement('div');b.className='body';
+  var c=document.createElement('div');c.className='chips';
+  d.appendChild(b);d.appendChild(c);
+  if(html==null)b.innerHTML='<span class="typing"><i></i><i></i><i></i></span>';
+  else b.innerHTML=html;
+  (boardNotes||[]).forEach(function(n){c.appendChild(chipEl(n));});
+  messagesEl.appendChild(d);toBottom(true);
+  return d;
+}
+function chipEl(caption){
+  var bt=document.createElement('button');bt.type='button';bt.className='chip-board';bt.textContent='السبورة: '+(caption||'رسمة');
+  bt.addEventListener('click',function(){setView('board');});
+  return bt;
+}
+function addBoardChip(caption){if(state.curAi)state.curAi.querySelector('.chips').appendChild(chipEl(caption));}
+var rafPending=false,pendingText='';
+function renderAi(el,text){
+  pendingText=text;
+  if(rafPending)return;
+  rafPending=true;
+  requestAnimationFrame(function(){
+    rafPending=false;
+    var stick=nearBottom();
+    el.querySelector('.body').innerHTML=pendingText.trim()?fmt(pendingText):'<span class="typing"><i></i><i></i><i></i></span>';
+    if(stick)toBottom(true);
+    if(isMobile()&&state.view==='board')$('#tabChat').classList.add('dot');
+  });
+}
+
+/* ---------- views ---------- */
+function isMobile(){return window.matchMedia('(max-width:899px)').matches;}
+function setView(v){
+  state.view=v;stage.dataset.view=v;
+  $('#tabChat').setAttribute('aria-selected',v==='chat');
+  $('#tabBoard').setAttribute('aria-selected',v==='board');
+  if(v==='chat')$('#tabChat').classList.remove('dot');else $('#tabBoard').classList.remove('dot');
+  if(v==='chat')toBottom(true);
+}
+$('#tabChat').addEventListener('click',function(){setView('chat');});
+$('#tabBoard').addEventListener('click',function(){setView('board');});
+
+/* ---------- subjects, quick prompts ---------- */
+function renderSubjects(){
+  var nav=$('#subjects');nav.innerHTML='';
+  SUBJECTS.forEach(function(s){
+    var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=s;
+    b.setAttribute('aria-pressed',state.subject===s);
+    b.addEventListener('click',function(){state.subject=(state.subject===s)?'':s;renderSubjects();save();});
+    nav.appendChild(b);
+  });
+}
+var QUICK=['اشرح لي درس من الأول','ارسملي رسمة توضح الفكرة','حل لي المسألة دي خطوة خطوة','اختبرني في الدرس','لخّص لي الدرس في نقط'];
+function actChip(icon,label,fn,pressed){
+  var b=document.createElement('button');b.type='button';b.className='chip act';b.innerHTML=ic(icon)+'<span></span>';
+  b.lastChild.textContent=label;if(pressed)b.setAttribute('aria-pressed','false');
+  b.addEventListener('click',function(){fn(b);});return b;
+}
+function renderQuick(){
+  var q=$('#quick');q.innerHTML='';
+  q.appendChild(actChip('camera','صوّر سؤال',function(){toast('صوّر السؤال من فوق، بإضاءة كويسة وخط واضح');$('#fileCam').click();}));
+  q.appendChild(actChip('image','صورة من الجهاز',function(){$('#file').click();}));
+  q.appendChild(actChip('shot','ابعت السبورة',function(b){
+    state.attachBoard=!state.attachBoard;b.setAttribute('aria-pressed',state.attachBoard);
+    toast(state.attachBoard?'السبورة هتتبعت مع رسالتك الجاية':'اتلغى إرسال السبورة');
+  },true));
+  QUICK.forEach(function(t){
+    var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=t;
+    b.addEventListener('click',function(){inputEl.value=t+': ';autosize();inputEl.focus();});
+    q.appendChild(b);
+  });
+}
+
+/* ---------- composer ---------- */
+function autosize(){inputEl.style.height='auto';inputEl.style.height=Math.min(140,inputEl.scrollHeight+2)+'px';}
+inputEl.addEventListener('input',autosize);
+inputEl.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!window.matchMedia('(pointer:coarse)').matches){e.preventDefault();send();}
+});
+function setSendIcon(){sendBtn.innerHTML=state.busy?ic('stop','fill'):ic('send');sendBtn.setAttribute('aria-label',state.busy?'إيقاف':'إرسال');}
+setSendIcon();
+function setBusy(b){state.busy=b;setSendIcon();inputEl.disabled=false;}
+sendBtn.addEventListener('click',function(){if(state.busy){if(state.abort)state.abort.abort();}else send();});
+function addFiles(files){
+  files=Array.prototype.slice.call(files||[]).filter(function(f){return /^image\//.test(f.type)||!f.type;});
+  if(!files.length)return Promise.resolve();
+  toast('بجهز الصورة…');
+  var chain=Promise.resolve();
+  files.forEach(function(f){
+    chain=chain.then(async function(){
+      if(state.images.length>=4){toast('أقصى حاجة 4 صور في الرسالة');return;}
+      try{var blob=await shrink(f);state.images.push({blob:blob,url:URL.createObjectURL(blob)});}
+      catch(err){toast('مقدرتش أقرأ الصورة دي. جرّب صورة تانية.');}
+    });
+  });
+  return chain.then(function(){renderThumbs();inputEl.focus();});
+}
+['#file','#fileCam'].forEach(function(id){
+  $(id).addEventListener('change',function(e){var f=e.target.files;addFiles(f);setTimeout(function(){e.target.value='';},0);});
+});
+inputEl.addEventListener('paste',function(e){
+  var fs=Array.prototype.filter.call((e.clipboardData&&e.clipboardData.files)||[],function(f){return /^image\//.test(f.type);});
+  if(fs.length){e.preventDefault();addFiles(fs);}
+});
+var chatPane=$('#chatPane');
+chatPane.addEventListener('dragover',function(e){e.preventDefault();chatPane.classList.add('drop');});
+chatPane.addEventListener('dragleave',function(e){if(e.target===chatPane)chatPane.classList.remove('drop');});
+chatPane.addEventListener('drop',function(e){e.preventDefault();chatPane.classList.remove('drop');addFiles(e.dataTransfer&&e.dataTransfer.files);});
+async function shrink(file){
+  var bmp=await createImageBitmap(file);
+  var sc=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  var c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+  var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('blob'));},'image/jpeg',0.85);});
+}
+function renderThumbs(){
+  var t=$('#thumbs');t.innerHTML='';t.hidden=!state.images.length;
+  state.images.forEach(function(im,i){
+    var d=document.createElement('div');d.className='thumb';
+    var img=document.createElement('img');img.src=im.url;img.alt='صورة مرفقة '+(i+1);
+    var x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','شيل الصورة');
+    x.addEventListener('click',function(){state.images.splice(i,1);renderThumbs();});
+    d.appendChild(img);d.appendChild(x);t.appendChild(d);
+  });
+}
+
+/* ---------- board snapshot -> png ---------- */
+async function boardBlob(){
+  var clone=board.cloneNode(true);
+  Array.prototype.forEach.call(clone.querySelectorAll('.draw'),function(e){e.classList.remove('draw');});
+  clone.removeAttribute('style');clone.removeAttribute('id');
+  clone.setAttribute('xmlns',NS);clone.setAttribute('width',BW*2);clone.setAttribute('height',BH*2);
+  var xml=new XMLSerializer().serializeToString(clone);
+  var url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}));
+  try{
+    var img=new Image();
+    await new Promise(function(res,rej){img.onload=res;img.onerror=rej;img.src=url;});
+    var c=document.createElement('canvas');c.width=BW*2;c.height=BH*2;
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    return await new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('blob'));},'image/png');});
+  }finally{URL.revokeObjectURL(url);}
+}
+
+/* ---------- AI connection (any OpenAI-compatible service) ---------- */
+var CFG_KEY='sabbora.cfg.v1';
+var PRESETS={
+  gemini:{label:'Google Gemini (فيه استخدام مجاني، بيفهم الصور)',base:'https://generativelanguage.googleapis.com/v1beta/openai/',model:'gemini-flash-latest',vision:true,
+    help:'1) افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> واعمل مفتاح بحساب جوجل بتاعك.<br>2) الصقه فوق في خانة المفتاح.<br>3) دوس "هات قائمة الموديلات" واختار موديل اسمه فيه flash (أسرع وأوفر في الحد المجاني). لو اسم الموديل الافتراضي مش شغال، اختار واحد من القائمة.'},
+  groq:{label:'Groq (مجاني وسريع جدًا)',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',vision:false,
+    help:'1) اعمل مفتاح من <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.<br>2) الصقه فوق.<br>الاستخدام المجاني ليه حد يومي وحد في الدقيقة. أغلب الموديلات هناك مابتفهمش الصور، فلو عايز تصوّر أسئلة استخدم Gemini.'},
+  openrouter:{label:'OpenRouter (فيه موديلات مجانية)',base:'https://openrouter.ai/api/v1',model:'',vision:false,
+    help:'1) اعمل مفتاح من <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.<br>2) دوس "هات قائمة الموديلات" واختار موديل اسمه بينتهي بـ :free.<br>الموديلات المجانية بتتغير وليها حدود يومية.'},
+  custom:{label:'خدمة تانية (متوافقة مع OpenAI)',base:'',model:'',vision:false,
+    help:'اكتب عنوان الخدمة (Base URL) والمفتاح واسم الموديل. ينفع كمان موديل شغال على جهازك زي Ollama أو LM Studio (العنوان بيبقى زي http://localhost:11434/v1 والمفتاح أي كلمة).'}
+};
+var CFG={preset:'gemini',base:PRESETS.gemini.base,model:PRESETS.gemini.model,key:'',vision:true};
+try{var savedCfg=JSON.parse(localStorage.getItem(CFG_KEY)||'null');if(savedCfg)for(var kk in savedCfg)CFG[kk]=savedCfg[kk];}catch(e){}
+function saveCfg(){try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG));}catch(e){}}
+function cfgReady(){return !!(CFG.key&&CFG.base&&CFG.model);}
+
+function fillPresetFields(p,keepModel){
+  var pr=PRESETS[p];
+  $('#cfgBase').value=pr.base;
+  if(!keepModel)$('#cfgModel').value=pr.model;
+  $('#cfgVision').checked=pr.vision;
+  $('#cfgHelp').innerHTML=pr.help;
+}
+function openSettings(){
+  var sel=$('#cfgPreset');
+  if(!sel.options.length){
+    Object.keys(PRESETS).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=PRESETS[k].label;sel.appendChild(o);});
+    sel.addEventListener('change',function(){fillPresetFields(sel.value,false);});
+  }
+  sel.value=CFG.preset;
+  $('#cfgBase').value=CFG.base;$('#cfgModel').value=CFG.model;$('#cfgKey').value=CFG.key;$('#cfgVision').checked=!!CFG.vision;
+  $('#cfgHelp').innerHTML=PRESETS[CFG.preset].help;$('#cfgStatus').textContent='';
+  $('#settings').hidden=false;$('#cfgKey').focus();
+}
+function closeSettings(){$('#settings').hidden=true;}
+$('#settingsBtn').addEventListener('click',openSettings);
+$('#cfgClose').addEventListener('click',closeSettings);
+$('#settings').addEventListener('keydown',function(e){if(e.key==='Escape')closeSettings();});
+$('#cfgSave').addEventListener('click',function(){
+  CFG.preset=$('#cfgPreset').value;CFG.base=$('#cfgBase').value.trim();CFG.model=$('#cfgModel').value.trim();CFG.key=$('#cfgKey').value.trim();CFG.vision=$('#cfgVision').checked;
+  saveCfg();
+  if(!cfgReady()){$('#cfgStatus').textContent='لسه ناقص: المفتاح أو الموديل أو العنوان.';return;}
+  closeSettings();toast('اتحفظت الإعدادات');
+});
+$('#cfgModels').addEventListener('click',async function(){
+  var base=$('#cfgBase').value.trim(),key=$('#cfgKey').value.trim(),st=$('#cfgStatus');
+  if(!base||!key){st.textContent='اكتب المفتاح الأول.';return;}
+  st.textContent='بجيب القائمة…';
+  try{
+    var list=await fetchModelList(base,key);
+    var dl=$('#modelList');dl.innerHTML='';
+    list.forEach(function(id){var o=document.createElement('option');o.value=id;dl.appendChild(o);});
+    var cur=$('#cfgModel').value.trim(),pick=pickModel(list,cur),note='';
+    if(pick&&pick!==cur){$('#cfgModel').value=pick;note=' واخترتلك: '+pick+'.';}
+    st.textContent='لقيت '+list.length+' موديل.'+note+' دوس احفظ.';
+  }catch(e){st.textContent='معرفتش أجيب القائمة ('+(e.message||'خطأ')+'). لو المفتاح صح، يبقى الصفحة مش قادرة توصل للخدمة من المكان اللي مفتوحة منه.';}
+});
+
+
+function pickModel(list,cur){
+  if(list.indexOf(cur)>=0)return cur;
+  var good=list.filter(function(id){return /flash/i.test(id)&&!/lite|image|tts|live|embed|audio|thinking|exp|vision|robotics|computer/i.test(id);});
+  good.sort(function(a,b){return (/preview/i.test(a)?1:0)-(/preview/i.test(b)?1:0);});
+  if(good[0])return good[0];
+  var chat=list.filter(function(id){return !/whisper|guard|tts|embed|audio|orpheus|moderation|image|safeguard|transcri|speech/i.test(id);});
+  return chat.filter(function(id){return /gemini/i.test(id);})[0]||chat.filter(function(id){return /llama-3\.3-70b|gpt-oss-120b|70b/i.test(id);})[0]||chat[0]||null;
+}
+async function fetchModelList(base,key){
+  var r=await fetch(base.replace(/\/+$/,'')+'/models',{headers:{'Authorization':'Bearer '+key}});
+  if(!r.ok){var er=new Error('HTTP '+r.status);er.status=r.status;throw er;}
+  var j=await r.json();
+  return (j.data||j.models||[]).map(function(m){return (m.id||m.name||'').replace(/^models\//,'');}).filter(Boolean);
+}
+async function autoModel(){
+  try{
+    var list=await fetchModelList(CFG.base,CFG.key),pick=pickModel(list,CFG.model);
+    return (pick&&pick!==CFG.model)?pick:null;
+  }catch(e){return null;}
+}
+
+
+async function altModel(){
+  try{
+    var list=await fetchModelList(CFG.base,CFG.key);
+    var c=list.filter(function(id){return id!==CFG.model&&/flash/i.test(id)&&!/image|tts|live|embed|audio|thinking|exp|vision|robotics|computer/i.test(id);});
+    c.sort(function(a,b){return (/preview/i.test(a)?1:0)-(/preview/i.test(b)?1:0)||(/lite/i.test(b)?1:0)-(/lite/i.test(a)?1:0);});
+    return c[0]||null;
+  }catch(e){return null;}
+}
+async function callWithRetry(messages,signal,onRaw){
+  var delays=[2500,5000],attempt=0,fixedName=false,triedAlt=false;
+  for(;;){
+    try{return await streamChat(messages,signal,onRaw);}
+    catch(e){
+      if(e&&e.name==='AbortError')throw e;
+      if(e&&e.code==='notfound'&&!fixedName){
+        fixedName=true;var np=await autoModel();
+        if(np){CFG.model=np;saveCfg();toast('غيّرت الموديل لـ '+np);continue;}
+        throw e;
+      }
+      if(e&&e.code==='busy'&&attempt<delays.length){toast('الخدمة زحمة، بحاول تاني…');await sleep(delays[attempt++]);continue;}
+      if(e&&e.code==='busy'&&!triedAlt){
+        triedAlt=true;var alt=await altModel();
+        if(alt){CFG.model=alt;toast('جرّبت موديل تاني: '+alt);continue;}
+      }
+      throw e;
+    }
+  }
+}
+
+function blobToDataURL(b){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=rej;fr.readAsDataURL(b);});}
+
+async function streamChat(messages,signal,onText){
+  var url=CFG.base.replace(/\/+$/,'')+'/chat/completions';
+  var res;
+  try{
+    res=await fetch(url,{method:'POST',signal:signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+CFG.key},
+      body:JSON.stringify({model:CFG.model,messages:messages,stream:true,temperature:0.3})});
+  }catch(e){
+    if(e&&e.name==='AbortError')throw e;
+    var er=new Error('network');er.code='network';throw er;
+  }
+  if(!res.ok){
+    var t='';try{t=await res.text();}catch(e){}
+    var err=new Error('HTTP '+res.status);err.status=res.status;err.detail=t.slice(0,300);
+    err.code=res.status===429?'rate_limited':(res.status===401||res.status===403)?'auth':res.status===404?'notfound':res.status>=500?'busy':'http';
+    throw err;
+  }
+  var reader=res.body.getReader(),dec=new TextDecoder(),buf='',full='',truncated=false;
+  for(;;){
+    var chunk=await reader.read();
+    if(chunk.done)break;
+    buf+=dec.decode(chunk.value,{stream:true});
+    var i;
+    while((i=buf.indexOf('\n'))>=0){
+      var line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+      if(line.indexOf('data:')!==0)continue;
+      var d=line.slice(5).trim();
+      if(d==='[DONE]')return {text:full,truncated:truncated};
+      try{
+        var j=JSON.parse(d),c=j.choices&&j.choices[0];
+        if(c&&c.delta&&typeof c.delta.content==='string'){full+=c.delta.content;onText(full);}
+        if(c&&c.finish_reason==='length')truncated=true;
+      }catch(e){}
+    }
+  }
+  return {text:full,truncated:truncated};
+}
+
+/* ---------- sending ---------- */
+function contextLine(nImgs,withBoard){
+  var desc;
+  if(state.demo)desc='فيها رسمة ترحيب بس (هتتمسح تلقائيًا أول ما ترسم)';
+  else if(steps.length)desc='فيها '+steps.length+' خطوات (آخر '+Math.min(8,steps.length)+'): '+summarizeBoard().map(function(s,i){return (i+1)+') '+(s.caption||'رسمة')+' [x'+s.x+' y'+s.y+' w'+s.w+' h'+s.h+']';}).join('; ');
+  else desc='فاضية';
+  var strokes=layerUser.children.length;
+  var iss=state.pendingIssues.length?' مشاكل في آخر رسم ليك، صلّحها: '+state.pendingIssues.slice(0,6).join(' | ')+'.':'';
+  return '[سياق من التطبيق، مش من كلام الطالب — المادة المختارة: '+(state.subject||'غير محددة')+'. السبورة: '+desc+'.'+(strokes?' الطالب رسم بإيده '+strokes+' خط على السبورة.':'')+(nImgs?' مرفق '+nImgs+' صورة من الطالب.':'')+(withBoard?' آخر صورة مرفقة هي لقطة للسبورة الحالية.':'')+iss+']';
+}
+async function buildMessages(blobs,nImgs,withBoard){
+  var h=state.history.slice(-30).map(function(m,i,arr){
+    var c=m.content;
+    if(m.role==='user'&&(m.imgs||m.board)&&i!==arr.length-1)c+=' [كان فيه صور مرفقة هنا، مش معاك دلوقتي]';
+    return {role:m.role,content:c};
+  });
+  while(h.length&&h[0].role!=='user')h.shift();
+  var last=h[h.length-1];
+  last.content+='\n\n'+contextLine(nImgs,withBoard);
+  if(blobs.length){
+    var parts=[{type:'text',text:last.content}];
+    for(var k=0;k<blobs.length;k++)parts.push({type:'image_url',image_url:{url:await blobToDataURL(blobs[k])}});
+    last.content=parts;
+  }
+  return [{role:'system',content:SYSTEM}].concat(h);
+}
+function errMsg(e){
+  var code=e&&e.code;
+  if(code==='nosettings')return 'ضيف مفتاح الخدمة الأول من زر "الإعدادات".';
+  if(code==='auth')return 'المفتاح مش مقبول. راجعه في "الإعدادات".';
+  if(code==='notfound')return 'الخدمة ردّت إن الموديل أو العنوان مش موجود'+(e&&e.detail?' ('+String(e.detail).replace(/\s+/g,' ').slice(0,140)+')':'')+'. افتح "الإعدادات" ودوس "هات قائمة الموديلات".';
+  if(code==='busy')return 'الخدمة عند جوجل زحمة دلوقتي (ضغط مؤقت، مش مشكلة عندك). جرّب بعد دقيقة، أو غيّر الموديل من "الإعدادات" لموديل فيه flash-lite.';
+  if(code==='rate_limited')return 'وصلت للحد المجاني بتاع الخدمة دلوقتي. استنى شوية (دقيقة أو أكتر) وجرّب تاني، أو غيّر الموديل أو الخدمة.';
+  if(code==='noimages')return 'الموديل المختار مابيفهمش الصور. اكتب السؤال بالنص، أو اختار موديل بيفهم الصور (زي Gemini) من "الإعدادات".';
+  if(code==='network')return 'معرفتش أوصل للخدمة. اتأكد من النت. ولو لسه كده جرّب فتح الصفحة من سيرفر محلي أو غيّر الخدمة (بعض الخدمات بتمنع الطلبات من المتصفح).';
+  return 'حصلت مشكلة'+(e&&e.status?' ('+e.status+')':'')+(e&&e.detail?': '+String(e.detail).slice(0,160):'')+'. جرّب تبعت تاني.';
+}
+async function send(){
+  if(state.busy)return;
+  var text=inputEl.value.trim();
+  if(!text&&!state.images.length&&!state.attachBoard)return;
+  var imgs=state.images.slice(),withBoard=state.attachBoard;
+  if(!text)text=imgs.length?'حل السؤال اللي في الصورة وارسم الحل على السبورة خطوة خطوة.':'بص على السبورة بتاعتي وقولي رأيك.';
+  if(!cfgReady()){openSettings();return;}
+  inputEl.value='';autosize();
+  state.images=[];renderThumbs();
+  state.attachBoard=false;renderQuick();
+  addUserMsg(text,imgs.length+(withBoard?1:0),imgs.map(function(i){return i.url;}));
+  state.history.push({role:'user',content:text,imgs:imgs.length,board:withBoard});
+  saveDraft();save();
+  setBusy(true);
+  var aiEl=addAiMsg(null);
+  state.curAi=aiEl;state.turnLog=[];state.drewThisTurn=false;
+  var finalText='',stopped=false,failed=false,execCount=0,queue=Promise.resolve();
+  var issuesForThisCall=state.pendingIssues.slice();
+  state.boardIssues=[];
+  try{
+    var blobs=imgs.map(function(i){return i.blob;});
+    if(withBoard){try{blobs.push(await boardBlob());}catch(e){toast('مقدرتش أصوّر السبورة');}}
+    if(blobs.length&&!CFG.vision)throw {code:'noimages'};
+    var messages=await buildMessages(blobs,imgs.length,blobs.length>imgs.length);
+    state.pendingIssues=[];
+    var ctrl=new AbortController();state.abort=ctrl;
+    var onRaw=function(raw){
+      var t=cleanThink(raw),blocks=findBlocks(t);
+      for(;execCount<blocks.length;execCount++){(function(b){queue=queue.then(function(){return execBlock(b);});})(blocks[execCount]);}
+      finalText=visibleText(t);
+      renderAi(aiEl,finalText);
+    };
+    var res=await callWithRetry(messages,ctrl.signal,onRaw);
+    var t2=cleanThink(res.text),blocks2=findBlocks(t2);
+    for(;execCount<blocks2.length;execCount++){(function(b){queue=queue.then(function(){return execBlock(b);});})(blocks2[execCount]);}
+    await queue;
+    finalText=visibleText(t2).trim();
+    aiEl.querySelector('.body').innerHTML=finalText?fmt(finalText):'';
+    if(res.truncated){var tp=document.createElement('div');tp.className='err';tp.textContent='الرد اتقطع لأنه طويل. اكتب "كمل" وهكمل.';aiEl.appendChild(tp);}
+  }catch(e){
+    state.pendingIssues=issuesForThisCall;
+    if(e&&e.name==='AbortError'){stopped=true;}
+    else{
+      failed=true;
+      var er=document.createElement('div');er.className='err';er.textContent=errMsg(e);aiEl.appendChild(er);
+      if(finalText.trim())aiEl.querySelector('.body').innerHTML=fmt(finalText);
+      if(e&&(e.code==='notfound'||e.code==='auth'))setTimeout(openSettings,300);
+    }
+  }finally{
+    try{await queue;}catch(e3){}
+    state.pendingIssues=state.pendingIssues.concat(state.boardIssues);state.boardIssues=[];
+    if(!finalText.trim()&&!state.turnLog.length&&!failed){var b=aiEl.querySelector('.body');if(!b.textContent.trim()){b.innerHTML='<p>'+(stopped?'وقفت الرد.':'مفيش رد. جرّب تسأل بطريقة تانية.')+'</p>';}}
+    else if(!finalText.trim()){aiEl.querySelector('.body').innerHTML='';}
+    var content=finalText.trim()||(failed?'(حصلت مشكلة ومقدرتش أرد)':'(رسمت على السبورة بس)');
+    if(stopped)content+=' [الطالب وقّف الرد]';
+    if(state.turnLog.length)content+='\n[ملاحظة: رسمت على السبورة: '+state.turnLog.join(' | ')+']';
+    state.history.push({role:'assistant',content:content,notes:state.turnLog.slice()});
+    state.curAi=null;state.abort=null;
+    setBusy(false);save();toBottom(true);
+  }
+}
+
+/* ---------- board pointer drawing ---------- */
+function applyTool(){
+  board.classList.toggle('drawing',state.tool==='pen');
+  board.classList.toggle('erasing',state.tool==='eraser');
+  document.querySelectorAll('[data-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.tool===state.tool);});
+  document.querySelectorAll('.marker').forEach(function(b){b.setAttribute('aria-pressed',state.tool==='pen'&&b.dataset.color===state.color);});
+}
+function boardPoint(e){
+  var pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  return pt.matrixTransform(board.getScreenCTM().inverse());
+}
+var drawing=null;
+function eraseAt(e){
+  var offs=[[0,0],[10,0],[-10,0],[0,10],[0,-10]];
+  offs.forEach(function(o){
+    document.elementsFromPoint(e.clientX+o[0],e.clientY+o[1]).forEach(function(el){
+      if(el.classList&&el.classList.contains('ustroke')){
+        actions=actions.filter(function(a){return a.el!==el;});el.remove();
+      }
+    });
+  });
+}
+board.addEventListener('pointerdown',function(e){
+  if(state.tool==='hand')return;
+  e.preventDefault();
+  try{board.setPointerCapture(e.pointerId);}catch(x){}
+  if(state.tool==='pen'){
+    var p=boardPoint(e),path=document.createElementNS(NS,'path');
+    path.setAttribute('class','ustroke');path.setAttribute('fill','none');path.setAttribute('stroke',state.color);
+    path.setAttribute('stroke-width','5');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+    var d='M'+p.x.toFixed(1)+' '+p.y.toFixed(1);
+    path.setAttribute('d',d);layerUser.appendChild(path);drawing={path:path,d:d};
+  } else {drawing={erase:true};eraseAt(e);}
+});
+board.addEventListener('pointermove',function(e){
+  if(!drawing)return;
+  if(drawing.erase){eraseAt(e);return;}
+  var p=boardPoint(e);drawing.d+='L'+p.x.toFixed(1)+' '+p.y.toFixed(1);drawing.path.setAttribute('d',drawing.d);
+});
+function endDraw(){
+  if(!drawing)return;
+  if(drawing.path){
+    var d=drawing.d;if(d.indexOf('L')<0)drawing.path.setAttribute('d',d+'l0.1 0.1');
+    actions.push({type:'stroke',el:drawing.path});
+    if(state.demo){state.demo=false;}
+  }
+  drawing=null;save();
+}
+board.addEventListener('pointerup',endDraw);
+board.addEventListener('pointercancel',endDraw);
+
+/* ---------- tray ---------- */
+function armed(btn,label,fn){
+  var orig=btn.innerHTML,t=null,on=false;
+  btn.addEventListener('click',function(){
+    if(!on){on=true;btn.classList.add('armed');btn.setAttribute('data-orig',orig);btn.title=label;toast(label);t=setTimeout(function(){on=false;btn.classList.remove('armed');},3000);}
+    else{clearTimeout(t);on=false;btn.classList.remove('armed');fn();}
+  });
+}
+(function buildTray(){
+  var tray=$('#tray');
+  function tbtn(icon,label,attrs){
+    var b=document.createElement('button');b.type='button';b.className='tbtn';b.setAttribute('aria-label',label);b.title=label;b.innerHTML=ic(icon);
+    Object.keys(attrs||{}).forEach(function(k){b.setAttribute(k,attrs[k]);});
+    return b;
+  }
+  var hand=tbtn('hand','يد: تحريك وتكبير',{'data-tool':'hand','aria-pressed':'true'});
+  hand.addEventListener('click',function(){state.tool='hand';applyTool();});
+  tray.appendChild(hand);
+  var mk=document.createElement('div');mk.className='markers';
+  COLORS.forEach(function(c){
+    var b=document.createElement('button');b.type='button';b.className='marker';b.style.setProperty('--c',c[0]);b.dataset.color=c[0];b.setAttribute('aria-label',c[1]);b.title=c[1];b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',function(){state.tool='pen';state.color=c[0];applyTool();});
+    mk.appendChild(b);
+  });
+  tray.appendChild(mk);
+  var er=tbtn('eraser','ممحاة',{'data-tool':'eraser','aria-pressed':'false'});
+  er.addEventListener('click',function(){state.tool='eraser';applyTool();});
+  tray.appendChild(er);
+  var sp=document.createElement('span');sp.className='sep';tray.appendChild(sp);
+  var un=tbtn('undo','تراجع');un.addEventListener('click',undoLast);tray.appendChild(un);
+  var cl=tbtn('trash','مسح السبورة (اضغط مرتين)');armed(cl,'اضغط تاني لمسح السبورة كلها',function(){clearAll();});tray.appendChild(cl);
+  var sp2=document.createElement('span');sp2.className='sep';tray.appendChild(sp2);
+  var zo=tbtn('minus','تصغير');var zi=tbtn('plus','تكبير');
+  var zl=document.createElement('span');zl.className='zoomlbl';zl.id='zoomLbl';zl.textContent='100%';
+  var ZS=[1,1.5,2,3];
+  function setZoom(i){i=Math.max(0,Math.min(ZS.length-1,i));state.zoom=ZS[i];board.style.setProperty('--zoom',state.zoom);zl.textContent=Math.round(state.zoom*100)+'%';}
+  zo.addEventListener('click',function(){setZoom(ZS.indexOf(state.zoom)-1);});
+  zi.addEventListener('click',function(){setZoom(ZS.indexOf(state.zoom)+1);});
+  tray.appendChild(zo);tray.appendChild(zl);tray.appendChild(zi);
+  applyTool();
+})();
+
+/* ---------- header ---------- */
+$('#deep').addEventListener('change',function(e){state.deep=e.target.checked;save();});
+armed($('#newChat'),'اضغط تاني لبدء محادثة جديدة',function(){
+  if(state.abort)state.abort.abort();
+  state.history=[];messagesEl.innerHTML='';clearAll();greet();drawDemo();save();
+});
+
+/* ---------- welcome ---------- */
+function greet(){
+  addAiMsg('<p dir="auto"><strong>أهلاً بيك!</strong> أنا مدرّسك الذكي لمنهج تالتة ثانوي.</p><p dir="auto">اختار المادة من فوق واسألني عن أي درس أو مسألة. هشرحلك خطوة خطوة وارسم لك على السبورة: رسومات وجرافات ومعادلات وأي حاجة تفهمها أحسن.</p><p dir="auto">وتقدر تصوّر سؤال من الكتاب وتبعته لي، أو ترسم على السبورة بإيدك وتبعتها لي أشوفها.</p>');
+}
+function drawDemo(){
+  addStep('<text x="500" y="62" font-size="44" font-weight="700" text-anchor="middle" direction="rtl" fill="#1f2937">أهلاً بيك في السبورة</text>'+
+    '<text x="500" y="108" font-size="28" text-anchor="middle" direction="rtl" fill="#475569">أي رسمة أو جراف أو معادلة هتتكتب هنا قدامك</text>','ترحيب',{demo:true,overlay:true});
+  var p=buildPlot({x:40,y:140,w:470,h:500,xmin:-4,xmax:4,ymin:-6,ymax:8,title:'y = x² − 4',
+    functions:[{expr:'x^2-4',color:'#1d4ed8'}],
+    points:[{x:-2,y:0,label:'(−2, 0)',color:'#dc2626'},{x:2,y:0,label:'(2, 0)',color:'#dc2626'},{x:0,y:-4,label:'(0, −4)',color:'#15803d'}]});
+  addStep(p.svg,'جراف',{demo:true,overlay:true,box:p.box});
+  addStep('<polygon points="600,570 900,570 600,330" fill="#dbeafe" stroke="#1d4ed8" stroke-width="5" stroke-linejoin="round"/>'+
+    '<path d="M600 540h30v30" fill="none" stroke="#1f2937" stroke-width="3"/>'+
+    '<text x="745" y="615" font-size="32" font-weight="700" text-anchor="middle" fill="#1d4ed8" font-style="italic">b</text>'+
+    '<text x="565" y="460" font-size="32" font-weight="700" text-anchor="middle" fill="#15803d" font-style="italic">a</text>'+
+    '<text x="770" y="440" font-size="32" font-weight="700" text-anchor="middle" fill="#dc2626" font-style="italic">c</text>'+
+    '<text x="750" y="320" font-size="36" font-weight="700" text-anchor="middle" fill="#1f2937" direction="ltr">a² + b² = c²</text>'+
+    '<text x="750" y="190" font-size="30" text-anchor="middle" direction="rtl" fill="#475569">رسومات هندسية</text>','مثلث',{demo:true,overlay:true});
+  state.demo=true;
+}
+
+/* ---------- persistence ---------- */
+var saveT=null;
+function save(){
+  clearTimeout(saveT);
+  saveT=setTimeout(writeState,250);
+}
+function writeState(){
+  clearTimeout(saveT);saveT=null;
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,history:state.history,subject:state.subject,deep:state.deep,ai:layerAI.innerHTML,user:layerUser.innerHTML,demo:state.demo}));}catch(e){toast('الذاكرة مليانة، آخر تغيير ماتحفظش');}
+}
+var DRAFT_KEY='sabbora.draft.v1';
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY,inputEl.value);}catch(e){}}
+inputEl.addEventListener('input',saveDraft);
+function flush(){saveDraft();if(saveT)writeState();}
+window.addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flush();});
+function restore(){
+  var raw=null;
+  try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(!raw)return false;
+  try{
+    var d=JSON.parse(raw);
+    if(!d||d.v!==1)return false;
+    state.history=d.history||[];state.subject=d.subject||'';state.deep=d.deep!==false;state.demo=!!d.demo;
+    $('#deep').checked=state.deep;
+    layerAI.innerHTML=d.ai||'';layerUser.innerHTML=d.user||'';
+    Array.prototype.forEach.call(layerAI.children,function(g){
+      g.classList.remove('step');
+      Array.prototype.forEach.call(g.querySelectorAll('.draw'),function(e){e.classList.remove('draw');});
+      var bx=(g.getAttribute('data-box')||'').split(',').map(Number);
+      steps.push({el:g,caption:g.getAttribute('data-caption')||'',box:bx.length===4&&bx.every(isFinite)?{x:bx[0],y:bx[1],w:bx[2],h:bx[3]}:null});actions.push({type:'step',el:g});
+    });
+    Array.prototype.forEach.call(layerUser.children,function(p){actions.push({type:'stroke',el:p});});
+    if(!state.history.length){
+      if(state.demo||(!layerAI.children.length&&!layerUser.children.length))return false;
+      greet();return true;
+    }
+    state.history.forEach(function(m){
+      if(m.role==='user')addUserMsg(m.content,(m.imgs||0)+(m.board?1:0));
+      else addAiMsg(fmt(m.content.replace(/\n?\[ملاحظة: رسمت على السبورة:[\s\S]*$/,'').replace(/ \[الطالب وقّف الرد\]$/,'')),m.notes||[]);
+    });
+    return true;
+  }catch(e){return false;}
+}
+
+/* ---------- init ---------- */
+renderSubjects();renderQuick();autosize();
+var restored=restore();
+renderSubjects();
+try{inputEl.value=localStorage.getItem(DRAFT_KEY)||'';autosize();}catch(e){}
+if(!restored){
+  layerAI.innerHTML='';layerUser.innerHTML='';steps=[];actions=[];
+  greet();drawDemo();
+}
+toBottom(true);
+if(!cfgReady())setTimeout(openSettings,400);
+})();
+</script>
+</body>
+</html>
